@@ -174,3 +174,37 @@ body.dark[data-theme=teal]{--pri:#80d5d4;--on-pri:#003737;--pc:#004f4f;--sc:#324
 .nav-rail-top{grid-column:1}.nav-rail-bottom{grid-column:3;gap:12px}
 #new-chat{bottom:calc(140px + env(safe-area-inset-bottom))}
 }
+
+
+/* Cleaner controls */
+#new-chat,#rail-chats,.rail-divider,.empty-2027-art{display:none!important}
+.message-meta{display:none}
+.show-time .message-meta{display:block}
+.message-bubble{cursor:pointer}
+.send-button{width:48px;height:48px;border-radius:50%;flex:none}
+
+/* 1px white border on buttons and layout */
+body.light{--wash:var(--high)}
+body.light .sidebar,body.light .chat-panel,body.light .nav-rail{background:var(--cont)}
+.sidebar,.chat-panel,.nav-rail,.chat-header,.search-box,.composer,.rail-item,.icon-button,.send-button,.pill-item,.conversation,.message-bubble,.rail-avatar,.swatch{border:1px solid #fff}
+.nav-rail{border-radius:28px;margin-left:12px}
+.app-shell{grid-template-columns:72px clamp(280px,28vw,380px) minmax(0,1fr);padding-left:0}
+
+/* Smaller top bar and search */
+.sidebar-header{min-height:0;padding:10px 16px 6px}
+.sidebar-title{font-size:19px}
+.search-box{height:40px}
+.chat-header{padding:8px 12px}
+.header-person strong{font-size:17px}
+.chat-header .avatar{width:38px;height:38px}
+.header-actions .icon-button,.back-button{width:38px;height:38px}
+@media(max-width:760px){
+.app-shell{padding:0}
+.nav-rail{margin:0;border-radius:0;min-height:0}
+.sidebar,.chat-panel{border-radius:0}
+.sidebar-header{padding:calc(8px + env(safe-area-inset-top)) 14px 4px}
+.sidebar-title{font-size:18px}
+.search-box{height:36px;margin:0 12px;font-size:14px}
+.filter-pills{padding-top:8px}
+.chat-header{padding:calc(6px + env(safe-area-inset-top)) 8px 6px}
+}

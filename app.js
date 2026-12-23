@@ -41,6 +41,7 @@ let latestMessages = new Map();
 let authGeneration = 0;
 let sending = false;
 const chatCache = new Map();
+const shownTimes = new Set();
 let activeFilter = "all"; // "all" | "unread" | "online"
 let authInitPromise = null;
 let authInitError = null;
@@ -520,6 +521,9 @@ function renderMessages() {
     const isMine = message.senderId === currentUser?.uid;
     const row = document.createElement("div");
     row.className = `message-row${isMine ? " mine" : ""}`;
+    const timeKey = `${message.timestamp}-${message.senderId}`;
+    row.dataset.time = timeKey;
+    if (shownTimes.has(timeKey)) row.classList.add("show-time");
     if (!isMine && activeContact) {
       row.append(createAvatar(activeContact.name, activeContact.uid, activeContact.imageName, "message-avatar"));
     }
@@ -736,7 +740,7 @@ async function enterSession(user, generation) {
   messages = [];
 
   if (isLoginPage()) {
-    window.location.href = "home.html";
+    window.location.replace("home.html");
     return;
   }
 
@@ -793,10 +797,16 @@ function handleAuthState(user) {
 
   const onLoginPage = isLoginPage();
 
+  // Remembered so the login page can skip itself instantly
+  try {
+    if (user) localStorage.setItem("loomi-signed-in", "1");
+    else localStorage.removeItem("loomi-signed-in");
+  } catch {}
+
   if (!user) {
     // User privacy protection: If not authenticated, always redirect to index.html (login page)
     if (!onLoginPage) {
-      window.location.href = "index.html";
+      window.location.replace("./");
       return;
     }
     return;
@@ -804,7 +814,7 @@ function handleAuthState(user) {
 
   // User IS authenticated! If on index.html (login page), redirect to home.html
   if (onLoginPage) {
-    window.location.href = "home.html";
+    window.location.replace("home.html");
     return;
   }
 
@@ -949,7 +959,7 @@ async function signIn() {
   try {
     const result = await authSdk.signInWithPopup(auth, provider);
     if (result?.user && isLoginPage()) {
-      window.location.href = "home.html";
+      window.location.replace("home.html");
     }
   } catch (error) {
     console.error("Loomi Google sign-in failed.", error);
@@ -980,9 +990,10 @@ async function signOut() {
   }
   try {
     await authSdk.signOut(auth);
+    try { localStorage.removeItem("loomi-signed-in"); } catch {}
     chatCache.clear();
     try { localStorage.removeItem(`loomi-contacts-${uid}`); } catch {}
-    window.location.href = "index.html";
+    window.location.replace("./");
   } catch (error) {
     console.error("Loomi sign-out failed.", error);
     setConnectionStatus("Sign-out failed", readableError(error), true);
@@ -1140,3 +1151,30 @@ try {
 
 ensureLoginButtonCursor();
 authInitPromise = initializeLoomi();
+
+// Hide file names in the address bar
+async function cleanAddress() {
+  const path = window.location.pathname;
+  const rest = window.location.search + window.location.hash;
+  if (path.endsWith("/index.html")) {
+    history.replaceState(null, "", "./" + rest);
+  } else if (path.endsWith("/home.html")) {
+    // Only if the host can also open the short address, so refresh keeps working
+    const short = await fetch("home", { method: "HEAD" }).catch(() => null);
+    if (short?.ok) history.replaceState(null, "", "home" + rest);
+  }
+}
+void cleanAddress();
+
+// A page restored by the Back button must check the login again
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) window.location.reload();
+});
+
+// Tap a message to show or hide its time
+thread?.addEventListener("click", (event) => {
+  const row = event.target.closest(".message-bubble")?.closest(".message-row");
+  if (!row) return;
+  if (row.classList.toggle("show-time")) shownTimes.add(row.dataset.time);
+  else shownTimes.delete(row.dataset.time);
+});

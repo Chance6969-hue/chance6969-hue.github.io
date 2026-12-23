@@ -41,6 +41,111 @@ let latestMessages = new Map();
 let authGeneration = 0;
 let sending = false;
 let activeFilter = "all"; // "all" | "unread" | "online"
+let authInitPromise = null;
+let authInitError = null;
+
+function isHomePage() {
+  const path = window.location.pathname.toLowerCase();
+  return Boolean(document.querySelector("#app-shell")) ||
+    path.endsWith("/home.html") ||
+    path.endsWith("/home");
+}
+
+function isLoginPage() {
+  return !isHomePage();
+}
+
+const LOGIN_BUTTON_SELECTOR =
+  '#google-login, .google-button, [data-action="google-login"], [name="google login"], [data-framer-name="google login"], .framer-rOoMp, [data-framer-name="Primary"]';
+
+function ensureLoginButtonCursor() {
+  if (!isLoginPage() || document.querySelector("#loomi-login-style")) return;
+  const style = document.createElement("style");
+  style.id = "loomi-login-style";
+  style.textContent = `
+    ${LOGIN_BUTTON_SELECTOR} {
+      cursor: pointer !important;
+    }
+    #loomi-auth-feedback {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      z-index: 2147483647;
+      max-width: min(520px, calc(100vw - 32px));
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: #14191f;
+      color: #f3f6f8;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      font: 500 14px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    #loomi-auth-feedback.is-error {
+      background: #2b1416;
+      border-color: rgba(255, 107, 107, 0.45);
+      color: #ffd7d7;
+    }
+    #loomi-auth-feedback strong {
+      display: block;
+      margin-bottom: 2px;
+      font-weight: 700;
+    }
+    #loomi-auth-feedback button {
+      margin-left: auto;
+      background: transparent;
+      border: 0;
+      color: inherit;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 2px;
+      opacity: 0.75;
+    }
+    #loomi-auth-feedback button:hover {
+      opacity: 1;
+    }
+  `;
+  document.head.append(style);
+}
+
+function showAuthFeedback(title, message, isError = false) {
+  if (connectionNotice && connectionTitle && connectionCopy) {
+    setConnectionStatus(title, message, isError);
+    return;
+  }
+
+  let banner = document.querySelector("#loomi-auth-feedback");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "loomi-auth-feedback";
+    banner.setAttribute("role", "alert");
+    banner.setAttribute("aria-live", "polite");
+
+    const textWrap = document.createElement("div");
+    const strong = document.createElement("strong");
+    const span = document.createElement("span");
+    textWrap.append(strong, span);
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Dismiss message");
+    closeBtn.textContent = "×";
+    closeBtn.addEventListener("click", () => banner.remove());
+
+    banner.append(textWrap, closeBtn);
+    document.body.append(banner);
+  }
+
+  banner.classList.toggle("is-error", isError);
+  const strong = banner.querySelector("strong");
+  const span = banner.querySelector("span");
+  if (strong) strong.textContent = title;
+  if (span) span.textContent = message;
+}
 
 // Performance Memoization Cache for Decrypted Messages
 const decryptedCache = new Map();
@@ -66,11 +171,19 @@ function setConnectionStatus(title, message, isError = false) {
 function readableError(error) {
   switch (error?.code) {
     case "auth/unauthorized-domain":
-      return `Google sign-in is blocked for ${window.location.hostname}. Add this host to Firebase Authentication's Authorized domains.`;
+      return `Google sign-in is blocked for ${window.location.hostname}. Add "${window.location.hostname}" in Firebase Console → Authentication → Settings → Authorized domains.`;
     case "auth/operation-not-allowed":
-      return "Google sign-in is not enabled for this Firebase project.";
+      return "Google sign-in is not enabled in Firebase Authentication → Sign-in method.";
     case "auth/popup-blocked":
-      return "Your browser blocked the Google sign-in window. Allow pop-ups and try again.";
+      return "Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again.";
+    case "auth/popup-closed-by-user":
+      return "Sign-in window was closed before completing login. Click Google Login to try again.";
+    case "auth/cancelled-popup-request":
+      return "Another sign-in popup was opened. Complete that window or try again.";
+    case "auth/network-request-failed":
+      return "Network error while contacting Google/Firebase. Check your internet connection and try again.";
+    case "auth/internal-error":
+      return "Firebase Authentication returned an internal error. Check Authorized domains and Google sign-in settings in Firebase Console.";
     case "database/permission-denied":
       return "Firebase denied access. Check the Realtime Database rules for this signed-in account.";
     default:
@@ -569,9 +682,8 @@ async function enterSession(user, generation) {
   activeContact = null;
   messages = [];
 
-  const isLoginPage = window.location.pathname.endsWith("login.html");
-  if (isLoginPage) {
-    window.location.href = "index.html";
+  if (isLoginPage()) {
+    window.location.href = "home.html";
     return;
   }
 
@@ -624,20 +736,20 @@ function handleAuthState(user) {
   contacts = [];
   messages = [];
 
-  const isLoginPage = window.location.pathname.endsWith("login.html");
+  const onLoginPage = isLoginPage();
 
   if (!user) {
-    // User privacy protection: If not authenticated, always redirect to login.html
-    if (!isLoginPage) {
-      window.location.href = "login.html";
+    // User privacy protection: If not authenticated, always redirect to index.html (login page)
+    if (!onLoginPage) {
+      window.location.href = "index.html";
       return;
     }
     return;
   }
 
-  // User IS authenticated! If on login.html, redirect to index.html
-  if (isLoginPage) {
-    window.location.href = "index.html";
+  // User IS authenticated! If on index.html (login page), redirect to home.html
+  if (onLoginPage) {
+    window.location.href = "home.html";
     return;
   }
 
@@ -752,24 +864,47 @@ async function handlePhotoSelection() {
   }
 }
 
+let signInInProgress = false;
+
 async function signIn() {
-  if (!auth || !authSdk) return;
-  const loginBtns = document.querySelectorAll('#google-login, .google-button, [data-action="google-login"], [name="google login"], .framer-rOoMp, [data-framer-name="Primary"]');
-  loginBtns.forEach((btn) => {
-    btn.style.opacity = "0.7";
-    btn.style.pointerEvents = "none";
-  });
+  if (signInInProgress) return;
+  const loginBtns = document.querySelectorAll(LOGIN_BUTTON_SELECTOR);
+  const setButtonsBusy = (busy) => {
+    loginBtns.forEach((btn) => {
+      btn.style.opacity = busy ? "0.7" : "1";
+      btn.style.pointerEvents = busy ? "none" : "auto";
+    });
+  };
+
+  if (!auth || !authSdk) {
+    showAuthFeedback("Starting Google sign-in", "Connecting to Firebase Authentication…");
+    if (authInitPromise) await authInitPromise;
+    if (!auth || !authSdk) {
+      showAuthFeedback("Google sign-in unavailable", readableError(authInitError), true);
+      return;
+    }
+  }
+
+  signInInProgress = true;
+  setButtonsBusy(true);
 
   const provider = new authSdk.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   try {
-    await authSdk.signInWithPopup(auth, provider);
+    const result = await authSdk.signInWithPopup(auth, provider);
+    if (result?.user && isLoginPage()) {
+      window.location.href = "home.html";
+    }
   } catch (error) {
     console.error("Loomi Google sign-in failed.", error);
-    loginBtns.forEach((btn) => {
-      btn.style.opacity = "1";
-      btn.style.pointerEvents = "auto";
-    });
+    const isCancel = error?.code === "auth/popup-closed-by-user" || error?.code === "auth/cancelled-popup-request";
+    showAuthFeedback(
+      isCancel ? "Sign-in cancelled" : "Google sign-in failed",
+      readableError(error),
+      !isCancel,
+    );
+    setButtonsBusy(false);
+    signInInProgress = false;
   }
 }
 
@@ -789,7 +924,7 @@ async function signOut() {
   }
   try {
     await authSdk.signOut(auth);
-    window.location.href = "login.html";
+    window.location.href = "index.html";
   } catch (error) {
     console.error("Loomi sign-out failed.", error);
     setConnectionStatus("Sign-out failed", readableError(error), true);
@@ -824,7 +959,9 @@ async function initializeLoomi() {
       console.error("Loomi authentication state could not be read.", error);
     });
   } catch (error) {
+    authInitError = error;
     console.error("Loomi web authentication could not initialize.", error);
+    showAuthFeedback("Google sign-in unavailable", readableError(error), true);
   }
 }
 
@@ -874,11 +1011,11 @@ if (newChatBtn) {
 const signOutBtn = document.querySelector("#sign-out");
 if (signOutBtn) signOutBtn.addEventListener("click", () => void signOut());
 
-// Global Event Delegation for Google Login
+// Global Event Delegation for Google Login (only active on login page)
 document.addEventListener("click", (event) => {
-  const loginMatch = event.target.closest(
-    '#google-login, .google-button, [data-action="google-login"], [name="google login"], .framer-rOoMp, [data-framer-name="Primary"]'
-  ) || (event.target.textContent && event.target.textContent.toLowerCase().includes("google login") ? event.target.closest("div, button, a") : null);
+  if (!isLoginPage()) return;
+  const target = event.target instanceof Element ? event.target : null;
+  const loginMatch = target?.closest(LOGIN_BUTTON_SELECTOR);
 
   if (loginMatch) {
     event.preventDefault();
@@ -904,4 +1041,5 @@ try {
   if (localStorage.getItem("loomi-web-theme") === "light") document.body.classList.add("light");
 } catch {}
 
-initializeLoomi();
+ensureLoginButtonCursor();
+authInitPromise = initializeLoomi();

@@ -18,7 +18,7 @@ body.dark[data-theme=teal]{--pri:#80d5d4;--on-pri:#003737;--pc:#004f4f;--sc:#324
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
 html,body{height:100%;overflow:hidden}
-body{--line:#fff;font:400 14px/20px 'Google Sans Flex',Roboto,system-ui,sans-serif;background:var(--high);color:var(--on);-webkit-font-smoothing:antialiased}
+body{--line:#fff;font:400 14px/20px 'Plus Jakarta Sans',system-ui,sans-serif;background:var(--high);color:var(--on);-webkit-font-smoothing:antialiased}
 body.dark{--line:#ffffff33}
 button,input{font:inherit;color:inherit;background:none;border:0}
 button{cursor:pointer}button:disabled{cursor:default;opacity:.55}
@@ -168,3 +168,20 @@ body.light .chat-header,body.light .message-row:not(.mine) .message-bubble{backg
 body.light .avatar,body.light .rail-avatar{background:var(--tc)}
 body.light .chat-header .avatar{background:var(--surface)}
 @media(max-width:760px){.swatch{width:28px;height:28px}.swatches{gap:12px}}
+
+/* Modern "Messages" title */
+.sidebar-title{font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.03em;color:var(--pri)}
+@media(max-width:760px){.sidebar-title{font-size:24px;line-height:30px}}
+
+/* Minimal text: light weights, calm colour, even sizes (text only) */
+body,button,input,.message-bubble{font-weight:400;letter-spacing:0}
+.sidebar-title{font-size:22px;line-height:28px;font-weight:500;letter-spacing:-.01em;color:var(--on)}
+.header-person strong,.conversation-title strong,.empty-state h1{font-weight:500}
+.header-person strong{font-size:16px}
+.conversation-title strong{font-size:15px}
+.empty-state h1{font-size:22px}
+.message-bubble{font-size:15px;line-height:23px}
+.pill-item,.conversation-preview{font-size:13px}
+.pill-item{font-weight:500}
+.unread .conversation-preview{font-weight:600}
+@media(max-width:760px){.sidebar-title{font-size:20px;line-height:26px}}

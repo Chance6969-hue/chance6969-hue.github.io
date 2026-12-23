@@ -208,3 +208,14 @@ body.light .sidebar,body.light .chat-panel,body.light .nav-rail{background:var(-
 .filter-pills{padding-top:8px}
 .chat-header{padding:calc(6px + env(safe-area-inset-top)) 8px 6px}
 }
+
+/* Solid Material 3: flat tonal surfaces and soft elevation, no glass effect */
+*,*::before,*::after{backdrop-filter:none!important}
+.sidebar,.chat-panel,.nav-rail,.chat-header,.search-box,.composer,.rail-item,.icon-button,.send-button,.pill-item,.conversation,.message-bubble,.rail-avatar{border:0}
+body.light{--wash:var(--cont)}
+body.light .nav-rail{background:var(--cont)}
+body.light .sidebar,body.light .chat-panel{background:var(--surface)}
+.sidebar,.chat-panel{box-shadow:0 1px 3px #0000001f}
+.pill-item:not(.active){border:1px solid color-mix(in srgb,var(--var) 45%,var(--surface));background:var(--surface)}
+.message-bubble{box-shadow:0 1px 2px #00000024}
+@media(max-width:760px){.sidebar,.chat-panel{box-shadow:none}}

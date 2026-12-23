@@ -256,7 +256,7 @@ function colorFor(uid) {
 
 function safeImageSource(value) {
   if (typeof value !== "string") return null;
-  if (/^https:\/\//i.test(value)) return value;
+  if (/^https:\/\//i.test(value)) return value.includes("googleusercontent.com") ? value.replace(/=s\d+-c$/, "=s256-c") : value;
   if (/^data:image\/(?:jpeg|png|webp);base64,/i.test(value)) return value;
   if (/^\/9j\/[A-Za-z0-9+\/=\s]+$/.test(value)) return `data:image/jpeg;base64,${value.replace(/\s/g, "")}`;
   return null;
@@ -309,14 +309,18 @@ function lastSeenText(user) {
 function readSeen() {
   try { return JSON.parse(localStorage.getItem(`loomi-seen-${currentUser?.uid}`)) || {}; } catch { return {}; }
 }
+function chatVisible() {
+  return !window.matchMedia("(max-width: 760px)").matches || appShell.classList.contains("chat-open");
+}
 function markSeen(uid) {
+  if (!chatVisible()) return;
   const time = Number(latestMessages.get(uid)?.timestamp);
   if (!time) return;
   try { localStorage.setItem(`loomi-seen-${currentUser.uid}`, JSON.stringify({ ...readSeen(), [uid]: time })); } catch {}
 }
 function isUnread(user) {
   const latest = latestMessages.get(user.uid);
-  if (!latest || latest.senderId === currentUser?.uid || user.uid === activeContact?.uid) return false;
+  if (!latest || latest.senderId === currentUser?.uid || (user.uid === activeContact?.uid && chatVisible())) return false;
   return Number(latest.timestamp) > (readSeen()[user.uid] || 0);
 }
 
@@ -483,6 +487,8 @@ function renderMessages() {
   if (emptyState) emptyState.hidden = true;
   thread.hidden = false;
 
+  const stick = messageArea.scrollHeight - messageArea.scrollTop - messageArea.clientHeight < 120
+    || messages.at(-1)?.pending;
   const fragment = document.createDocumentFragment();
 
   if (messages.length === 0) {
@@ -540,7 +546,7 @@ function renderMessages() {
   }
 
   thread.replaceChildren(fragment);
-  messageArea.scrollTop = messageArea.scrollHeight;
+  if (stick) messageArea.scrollTop = messageArea.scrollHeight;
 }
 
 function chatIdFor(firstUid, secondUid) {
@@ -567,7 +573,10 @@ function openChat(uid) {
   if (sendButton) sendButton.disabled = false;
   if (appShell) appShell.classList.add("chat-open");
   renderConversations();
+  thread.classList.remove("photos-only");
+  document.querySelector("#media-button").setAttribute("aria-pressed", "false");
   renderMessages();
+  messageArea.scrollTop = messageArea.scrollHeight;
   if (messageInput) messageInput.focus();
 
   chatUnsubscribe?.();
@@ -611,7 +620,10 @@ function normalizeContacts(snapshot, uid) {
     }));
 }
 
+let heartbeat;
+
 function stopLiveSubscriptions() {
+  clearInterval(heartbeat);
   usersUnsubscribe?.();
   chatUnsubscribe?.();
   presenceUnsubscribe?.();
@@ -685,6 +697,12 @@ function subscribeToContacts(uid) {
 
 function connectPresence(uid) {
   presenceUnsubscribe?.();
+  clearInterval(heartbeat);
+  heartbeat = setInterval(() => {
+    databaseSdk.update(databaseSdk.ref(database, `users/${uid}`), { status: "Online", lastSeen: databaseSdk.serverTimestamp() }).catch(console.error);
+    renderConversations();
+    if (activeContact && chatPresence) chatPresence.textContent = isOnline(activeContact) ? "online" : lastSeenText(activeContact);
+  }, 25_000);
   const connected = databaseSdk.ref(database, ".info/connected");
   presenceUnsubscribe = databaseSdk.onValue(connected, (snapshot) => {
     if (snapshot.val() !== true || currentUser?.uid !== uid) return;
@@ -835,6 +853,7 @@ async function sendPayload(payload, clearComposerText = false) {
   } catch (error) {
     console.error("Loomi message could not be sent.", error);
     messages = messages.filter((m) => m.id !== tempMessage.id);
+    if (clearComposerText && messageInput && !messageInput.value && activeContact?.uid === recipientUid) messageInput.value = composerText;
     renderMessages();
     setConnectionStatus("Message not sent", readableError(error), true);
   } finally {
@@ -857,7 +876,7 @@ async function compressPhoto(file) {
   if (typeof createImageBitmap !== "function") throw new Error("This browser cannot resize photos.");
 
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -870,7 +889,7 @@ async function compressPhoto(file) {
     canvas.toBlob((result) => {
       if (result) resolve(result);
       else reject(new Error("This browser could not encode the photo."));
-    }, "image/jpeg", 0.9);
+    }, "image/jpeg", 0.92);
   });
   const dataUrl = await new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -998,6 +1017,35 @@ async function initializeLoomi() {
 }
 
 // Global Event Listeners
+function applyTheme(name) {
+  document.body.dataset.theme = name;
+  document.body.classList.remove("dark");
+  document.body.classList.add("light");
+  document.querySelectorAll(".swatch").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pick === name)));
+  try {
+    localStorage.setItem("loomi-color", name);
+    localStorage.setItem("loomi-web-theme", "light");
+  } catch {}
+}
+document.querySelectorAll(".swatch").forEach((b) => b.addEventListener("click", () => applyTheme(b.dataset.pick)));
+if (document.querySelector(".swatch")) {
+  let saved = "mint", mode = "light";
+  try {
+    saved = localStorage.getItem("loomi-color") || saved;
+    mode = localStorage.getItem("loomi-web-theme") || mode;
+  } catch {}
+  applyTheme(saved);
+  if (mode === "dark") try { localStorage.setItem("loomi-web-theme", "dark"); } catch {}
+}
+
+// Tap a photo to see it full size
+const viewer = document.querySelector("#viewer");
+thread?.addEventListener("click", (event) => {
+  if (!event.target.matches(".message-photo")) return;
+  viewer.querySelector("img").src = event.target.src;
+  viewer.showModal();
+});
+viewer?.addEventListener("click", () => viewer.close());
 document.querySelector("#media-button")?.addEventListener("click", (event) => {
   const on = thread.classList.toggle("photos-only");
   event.currentTarget.setAttribute("aria-pressed", String(on));

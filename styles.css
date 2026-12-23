@@ -1,10 +1,40 @@
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 
-  /* 2027 Futuristic Theme Palette (Dark Default) */
+  /* Modern Light Messaging Theme (Default) */
+  --app-bg: #eef2f6;
+  --shell-bg: #ffffff;
+  --rail-bg: #f8fafc;
+  --rail-active: #e6f7f3;
+  --sidebar-bg: #ffffff;
+  --sidebar-hover: #f1f5f9;
+  --sidebar-selected: #e6f7f3;
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --chat-bg: #f4f7fb;
+  --composer-bg: rgba(255, 255, 255, 0.94);
+  --input-bg: #f1f5f9;
+  --message-in: #ffffff;
+  --message-out: linear-gradient(135deg, #00a884, #008f70);
+  --message-in-text: #0f172a;
+  --message-out-text: #ffffff;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --muted-text: #64748b;
+  --line: #e2e8f0;
+  --accent: #00a884;
+  --accent-glow: rgba(0, 168, 132, 0.22);
+  --ticks-blue: #0ea5e9;
+  --glass-blur: blur(20px);
+  --shadow: 0 20px 60px rgba(15, 23, 42, 0.08);
+}
+
+body.dark {
+  color-scheme: dark;
+
+  /* Optional Dark Mode Palette */
   --app-bg: #070a0d;
   --shell-bg: #0e141a;
   --rail-bg: #121921;
@@ -27,36 +57,7 @@
   --accent: #00e6a8;
   --accent-glow: rgba(0, 230, 168, 0.3);
   --ticks-blue: #40c4ff;
-  --glass-blur: blur(20px);
   --shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
-}
-
-body.light {
-  color-scheme: light;
-
-  /* 2027 Light Mode Palette */
-  --app-bg: #eef2f6;
-  --shell-bg: #ffffff;
-  --rail-bg: #f4f7fa;
-  --rail-active: #e2e8f0;
-  --sidebar-bg: #ffffff;
-  --sidebar-hover: #f1f5f9;
-  --sidebar-selected: #e6eff8;
-  --header-bg: #f8fafc;
-  --chat-bg: #f2f5f9;
-  --composer-bg: rgba(255, 255, 255, 0.9);
-  --input-bg: #e2e8f0;
-  --message-in: #ffffff;
-  --message-out: linear-gradient(135deg, #00a884, #008069);
-  --message-in-text: #0f172a;
-  --message-out-text: #ffffff;
-  --text-primary: #0f172a;
-  --text-secondary: #64748b;
-  --muted-text: #94a3b8;
-  --line: rgba(0, 0, 0, 0.08);
-  --accent: #00a884;
-  --accent-glow: rgba(0, 168, 132, 0.25);
-  --shadow: 0 24px 70px rgba(15, 23, 42, 0.12);
 }
 
 * {

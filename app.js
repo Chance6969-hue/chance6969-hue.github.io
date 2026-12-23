@@ -991,9 +991,10 @@ if (filterOnlineBtn) filterOnlineBtn.addEventListener("click", () => setFilter("
 const themeBtn = document.querySelector("#theme-toggle");
 if (themeBtn) {
   themeBtn.addEventListener("click", () => {
-    document.body.classList.toggle("light");
+    const isDark = document.body.classList.toggle("dark");
+    document.body.classList.toggle("light", !isDark);
     try {
-      localStorage.setItem("loomi-web-theme", document.body.classList.contains("light") ? "light" : "dark");
+      localStorage.setItem("loomi-web-theme", isDark ? "dark" : "light");
     } catch {}
   });
 }
@@ -1038,7 +1039,14 @@ document.addEventListener("keydown", (event) => {
 });
 
 try {
-  if (localStorage.getItem("loomi-web-theme") === "light") document.body.classList.add("light");
+  const savedTheme = localStorage.getItem("loomi-web-theme");
+  if (savedTheme === "dark") {
+    document.body.classList.add("dark");
+    document.body.classList.remove("light");
+  } else {
+    document.body.classList.add("light");
+    document.body.classList.remove("dark");
+  }
 } catch {}
 
 ensureLoginButtonCursor();
